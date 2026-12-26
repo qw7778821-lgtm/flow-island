@@ -1,0 +1,12 @@
+.DS_Store
+*.user
+.build/
+*.app/
+bin/
+obj/
+dist/
+proof/
+*.log
+*.zip
+*.exe
+*.pdb
