@@ -1,0 +1,85 @@
+name: Desktop checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project LogicTests.csproj
+      - run: dotnet publish FlowIsland.csproj -c Release -o dist
+      - name: Run packaged UI and screenshot tests
+        run: |
+          $p = Start-Process .\dist\FlowIsland.exe -ArgumentList '--verify proof' -PassThru
+          if (-not $p.WaitForExit(90000)) { throw 'Desktop checks timed out' }
+          if (Test-Path proof.error) { Get-Content proof.error }
+          if ($p.ExitCode -ne 0 -or !(Test-Path proof/passed.txt)) { throw 'Desktop checks failed' }
+          Get-Content proof/passed.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: Windows/dist/FlowIsland.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-UI
+          path: Windows/proof
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build Apple Silicon app with converter
+        working-directory: macOS
+        run: |
+          test "$(uname -m)" = arm64
+          bash prepare-worker.sh
+          app=".build/Flow Island.app"
+          test -x "$app/Contents/Resources/worker_bin"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" Flow-Island-Mac-arm64.zip
+          ditto -x -k Flow-Island-Mac-arm64.zip verify
+          codesign --verify --deep --strict "verify/Flow Island.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-arm64
+          path: macOS/Flow-Island-Mac-arm64.zip
+          if-no-files-found: error
+  release:
+    needs: [windows, mac]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-*64'
+          merge-multiple: true
+          path: dist
+      - name: Publish both downloads
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Flow-Island-Mac-arm64.zip FlowIsland.exe > SHA256SUMS.txt
+          gh release create v0.7.1 Flow-Island-Mac-arm64.zip FlowIsland.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flow Island 0.7.1 · 灵境岛" --notes "Apple 芯片 Mac 下载 Flow-Island-Mac-arm64.zip，解压后运行。Windows x64 下载 FlowIsland.exe。点击顶部胶囊展开，按 Esc 收起。剪贴页自动接收新保存的截图，支持暂停与清空。个人开源构建，未经商业签名或公证，下载后请核对 SHA256SUMS.txt。"
+
