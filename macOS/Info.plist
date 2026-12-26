@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.qw.FlowIsland</string>
+<key>CFBundleExecutable</key><string>FlowIsland</string>
+<key>CFBundleName</key><string>Flow Island</string>
+<key>CFBundleDisplayName</key><string>Flow Island</string>
+<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleShortVersionString</key><string>0.7.1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>Flow</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>仅在查看蓝牙设备时读取已配对设备及连接状态。</string>
+<key>NSDesktopFolderUsageDescription</key><string>将新保存的系统截图加入剪贴页，仅在本机内存暂存，可随时关闭。</string>
+</dict></plist>
