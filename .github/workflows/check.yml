@@ -1,7 +1,7 @@
 name: Desktop checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'verify/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -81,5 +81,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Flow-Island-Mac-arm64.zip FlowIsland.exe > SHA256SUMS.txt
-          gh release create v0.7.1 Flow-Island-Mac-arm64.zip FlowIsland.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flow Island 0.7.1 · 灵境岛" --notes "Apple 芯片 Mac 下载 Flow-Island-Mac-arm64.zip，解压后运行。Windows x64 下载 FlowIsland.exe。点击顶部胶囊展开，按 Esc 收起。剪贴页自动接收新保存的截图，支持暂停与清空。个人开源构建，未经商业签名或公证，下载后请核对 SHA256SUMS.txt。"
+          gh release create v0.7.4 Flow-Island-Mac-arm64.zip FlowIsland.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flow Island 0.7.4 · 灵境岛" --notes "Apple 芯片 Mac 下载 Flow-Island-Mac-arm64.zip，解压后运行。Windows x64 下载 FlowIsland.exe。点击顶部胶囊展开，按 Esc 收起。剪贴页自动接收新保存的截图，支持暂停与清空。个人开源构建，未经商业签名或公证，下载后请核对 SHA256SUMS.txt。"
 

@@ -237,7 +237,14 @@ final class IslandView:NSView, NSDraggingSource {
     }
     override func mouseDown(with e:NSEvent){
         let p=convert(e.locationInWindow,from:nil);hover=p;origin=p
-        guard owner.expanded else {if owner.animation==nil {owner.toggle()};return}
+        guard owner.expanded else {
+            if owner.animation==nil {owner.toggle()}
+            else if let mask=owner.root.layer?.mask?.presentation() {
+                let rect=R(x:bounds.midX-mask.bounds.width/2,y:0,width:mask.bounds.width,height:mask.bounds.height)
+                if IslandGeometry.outline(rect).contains(p) {owner.toggle()}
+            }
+            return
+        }
         if owner.animation != nil {down=nil;return}
         down=targets.first{$0.rect.contains(p)}
     }

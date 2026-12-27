@@ -54,12 +54,23 @@ final class RadioStatus {
 }
 
 extension IslandView {
-    func drawStatusMark(){
+    func statusImage(_ size:NSSize)->CGImage? {
+        guard let ctx=CGContext(data:nil,width:Int(size.width*2),height:Int(size.height*2),bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return nil}
+        ctx.translateBy(x:0,y:size.height*2)
+        ctx.scaleBy(x:2,y:-2)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current=NSGraphicsContext(cgContext:ctx,flipped:true)
+        drawStatusMark(in:R(origin:.zero,size:size))
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
+    func drawStatusMark(){drawStatusMark(in:bounds)}
+    private func drawStatusMark(in bounds:R){
         let radio=owner.radioStatus.reading,power=data.power
         let ctx=NSGraphicsContext.current!.cgContext
         ctx.saveGState();defer{ctx.restoreGState()}
         ctx.translateBy(x:bounds.minX + (bounds.height*0.66).rounded(),y:bounds.midY)
-        let scale=bounds.height/30
+        let scale=bounds.height/34
         ctx.scaleBy(x:scale,y:scale)
         let bright=color(0xf9fafc),dim=color(0x48494e)
         let active:NSColor

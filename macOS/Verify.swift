@@ -46,7 +46,7 @@ extension Controller {
             print("frame",panel.frame,view.bounds,"battery",data.power.text,"power",data.power.detail)
             check(hotKey != nil,"registered")
             check(view.bounds.width==90 && view.bounds.height<=28,"compact")
-            print("status",anchorRect,anchor.frame,"apps",hub.items.count)
+            print("status",anchorRect,anchor.frame,"app count",hub.items.count)
             check(!panel.isVisible,"no compact overlay")
             check(hub.items.count>0,"application discovery")
             check(anchorRect.width>0,"menu slot")
@@ -255,6 +255,16 @@ extension Controller {
         let s=display!
         expanded=true
         let b=target(s),size=geometry.idle,a=R(x:b.midX-size.width/2,y:b.maxY-size.height,width:size.width,height:size.height)
+        let opening=IslandMorph(a:a.size,b:b.size,orb:geometry.orb)
+        let closing=IslandMorph(a:b.size,b:a.size,orb:geometry.orb)
+        var worst=0.0
+        for i in 0...1000 {
+            let x=opening.size(Double(i)/1000)
+            let y=closing.size(closing.nearest(x))
+            worst=max(worst,hypot(x.width-y.width,x.height-y.height))
+        }
+        print("Reverse curve max error (pt)",worst)
+        guard worst<0.02 else{exit(8)}
         frame(a);panel.orderFrontRegardless()
         DispatchQueue.main.asyncAfter(deadline:.now()+0.4){[self] in
             morph(a,b,false)
@@ -265,7 +275,21 @@ extension Controller {
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.7){[self] in
                     probe.report("collapse");link.invalidate()
                     guard panel.frame==a,animation==nil,root.layer?.mask==nil else{exit(2)}
-                    print("PASS motion endpoints");exit(0)
+                    print("PASS motion endpoints")
+                    expanded=true;morph(a,b,false)
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.145){[self] in
+                        guard let live=root.layer?.mask?.presentation()?.bounds.size,let prior=travel else{exit(5)}
+                        let back=IslandMorph(a:b.size,b:a.size,orb:geometry.orb)
+                        let step=back.nearest(live)
+                        guard step>0 && step<1 else{exit(6)}
+                        let r=R(x:a.midX-live.width/2,y:a.maxY-live.height,width:live.width,height:live.height)
+                        animation=nil;finishMorph();expanded=false
+                        morph(r,a,false,prior:prior)
+                        DispatchQueue.main.asyncAfter(deadline:.now()+0.5){[self] in
+                            guard panel.frame==a,animation==nil,root.layer?.mask==nil,travel==nil,phaseLayer==nil else {exit(7)}
+                            print("PASS interrupted return",step);exit(0)
+                        }
+                    }
                 }
             }
         }

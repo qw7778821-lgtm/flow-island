@@ -10,24 +10,73 @@ func pressed(_ next:EventHandlerCallRef?,_ ev:EventRef?,_ ptr:UnsafeMutableRawPo
     return noErr
 }
 final class Floating:NSPanel {override var canBecomeKey:Bool {true}; override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }}
+// Separate window identities prevent the desktop compositor from stretching
+// the compact backing store over the expanded window on collapse.
+final class IslandSurface {
+    let panel=Floating(contentRect:R(x:0,y:0,width:90,height:22),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
+    let root=NSView(frame:.zero),view=IslandView(frame:.zero)
+    var glass:NSView!
+    func configure(_ owner:Controller){
+        view.owner=owner;view.registerForDraggedTypes([.fileURL])
+        panel.isReleasedWhenClosed=false;panel.isOpaque=false;panel.backgroundColor = .clear
+        panel.level=NSWindow.Level(rawValue:NSWindow.Level.statusBar.rawValue-1)
+        panel.becomesKeyOnlyIfNeeded=true;panel.hidesOnDeactivate=false;panel.isFloatingPanel=true;panel.hasShadow=false
+        panel.animationBehavior = .none;panel.isMovable=false;panel.isMovableByWindowBackground=false
+        panel.isRestorable=false;panel.isExcludedFromWindowsMenu=true
+        view.focusRingType = .none;root.focusRingType = .none
+        panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
+        panel.acceptsMouseMovedEvents=true
+        let appearance=NSAppearance(named:.darkAqua)
+        panel.appearance=appearance
+        // Use one surface for the material and a single clip for its silhouette.
+        // Two native glass boundaries left a square hairline over bright wallpapers.
+        let v=NSVisualEffectView()
+        v.material = .hudWindow;v.blendingMode = .behindWindow;v.state = .active
+        v.wantsLayer=true;v.focusRingType = .none;v.layer?.masksToBounds=true
+        v.addSubview(view);glass=v
+        root.wantsLayer=true;view.wantsLayer=true
+        panel.contentView=root
+        glass.frame=root.bounds;glass.autoresizingMask=[.width,.height]
+        root.addSubview(glass)
+        view.autoresizingMask=[.width,.height]
+    }
+}
 final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
     let data=Model(), prefs=UserDefaults.standard
-    let panel=Floating(contentRect:R(x:0,y:0,width:90,height:22),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
-    let view=IslandView(frame:.zero), hub=Hub(), anchor=Anchor()
-    var status:NSStatusItem!, glass:NSView!, expanded=false,pinned=false,hidden=false,choosing=false,busy=false
+    let expandedSurface=IslandSurface(),compactSurface=IslandSurface()
+    lazy var surface=expandedSurface
+    var panel:Floating {surface.panel}
+    var view:IslandView {surface.view}
+    var glass:NSView {surface.glass}
+    var root:NSView {surface.root}
+    let hub=Hub(),anchor=Anchor()
+    var status:NSStatusItem!, expanded=false,pinned=false,hidden=false,choosing=false,busy=false
     var hotKey:EventHotKeyRef?,handler:EventHandlerRef?,toast:String?
     var openWork:DispatchWorkItem?,closeWork:DispatchWorkItem?,toastWork:DispatchWorkItem?
     let radioStatus=RadioStatus(), shots=ShotShelf()
-    let root=NSView(frame:.zero),quick=Quick()
-    var animation:UUID?,motionGoal:R?
+    let quick=Quick()
+    var animation:UUID?,motionGoal:R?,motionStart:NSSize?,travel:IslandMorph?
     var ticker:Timer?,source:CFRunLoopSource?,screen:NSScreen?
     var testing=false,folded=false
     var divider:NSStatusItem?
-    var solo:Bool { !testing && !prefs.bool(forKey:"disableSolo") }
+    let desktopTest=CommandLine.arguments.contains("--verify") && CommandLine.arguments.contains("--desktop-check")
+    var solo:Bool { desktopTest || !testing && !prefs.bool(forKey:"disableSolo") }
     var lastStandalone=false
+    // A temporary desktop/menu reveal must not switch an open floating island
+    // to the status-item anchor. Invalidate when the actual screen changes.
+    var heldDisplay:R?
+    var heldInset:CGFloat=0
+    var heldPanel:Bool { heldDisplay != nil && heldDisplay==display?.frame }
+    func releasePlacement(){heldDisplay=nil}
+    func holdPlacement(){
+        guard !heldPanel,standalone,let s=display else{return}
+        heldDisplay=s.frame
+        heldInset=max(5,s.safeAreaInsets.top+5)
+    }
     var modeMonitor:Timer?
     var standalone:Bool {
         guard solo,let s=display else{return false}
+        if desktopTest || heldPanel {return true}
         // Revealing the auto-hidden menu temporarily changes visibleFrame on the desktop.
         return prefs.bool(forKey:"_HIHideMenuBar") || s.frame.maxY-s.visibleFrame.maxY<6
     }
@@ -48,34 +97,14 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationDidFinishLaunching(_ n:Notification){
         testing=CommandLine.arguments.contains("--verify")
         if !testing,NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier ?? "local.qw.FlowIsland").count>1 {NSApp.terminate(nil);return}
-        view.owner=self;view.registerForDraggedTypes([.fileURL])
-        panel.isReleasedWhenClosed=false;panel.isOpaque=false;panel.backgroundColor = .clear
-        panel.level=NSWindow.Level(rawValue:NSWindow.Level.statusBar.rawValue-1)
-        panel.hidesOnDeactivate=false;panel.isFloatingPanel=true;panel.hasShadow=false
-        panel.animationBehavior = .none;panel.isMovable=false;panel.isMovableByWindowBackground=false
-        panel.isRestorable=false;panel.isExcludedFromWindowsMenu=true
-        view.focusRingType = .none;root.focusRingType = .none
-        panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
-        panel.acceptsMouseMovedEvents=true
-        let appearance=NSAppearance(named:.darkAqua)
-        panel.appearance=appearance
-        // Use one surface for the material and a single clip for its silhouette.
-        // Two native glass boundaries left a square hairline over bright wallpapers.
-        let v=NSVisualEffectView()
-        v.material = .hudWindow;v.blendingMode = .behindWindow;v.state = .active
-        v.wantsLayer=true;v.focusRingType = .none;v.layer?.masksToBounds=true
-        v.addSubview(view);glass=v
-        root.wantsLayer=true;view.wantsLayer=true
-        panel.contentView=root
-        glass.frame=root.bounds;glass.autoresizingMask=[.width,.height]
-        root.addSubview(glass)
-        if testing && !CommandLine.arguments.contains("--motion-check") && ProcessInfo.processInfo.environment["FLOW_CAPTURE"]==nil {
+        surface.configure(self)
+        compactSurface.configure(self)
+        if testing && !desktopTest && !CommandLine.arguments.contains("--motion-check") && ProcessInfo.processInfo.environment["FLOW_CAPTURE"]==nil {
             panel.alphaValue=0;panel.ignoresMouseEvents=true
         }
         if !testing {
             NotificationCenter.default.addObserver(self,selector:#selector(modeChanged),name:.NSProcessInfoPowerStateDidChange,object:nil)
         }
-        view.autoresizingMask=[.width,.height]
         data.changed={[weak self] in self?.refresh();self?.fitPage()};data.notice={[weak self] in self?.show($0)}
         if !testing {data.clock.restore()}
         warmLens()
@@ -100,6 +129,7 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
         let id=EventHotKeyID(signature:0x51464953,id:1)
         let rc=RegisterEventHotKey(UInt32(kVK_Space),UInt32(optionKey|controlKey|(testing ? shiftKey:0)),id,GetApplicationEventTarget(),0,&hotKey)
         layout(false);refresh()
+        if testing && desktopTest {DesktopProbe(self).begin();return}
         if testing {if CommandLine.arguments.contains("--motion-check"){motionCheck()}else{verify()};return}
         radioStatus.start(self)
         shots.changed={ [weak self] in self?.view.needsDisplay=true }
@@ -130,30 +160,48 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
         if expanded && data.page == .hub {view.needsDisplay=true}
     }
     @objc func recheck(){
-        if testing {return}
+        if testing && !desktopTest {return}
         DispatchQueue.main.asyncAfter(deadline:.now()+0.24){[weak self] in
             guard let self else{return}
-            if self.standalone != self.lastStandalone || (self.animation==nil && self.display.map({self.target($0) != self.panel.frame}) == true) {self.layout(false)}
+            if self.animation==nil || self.heldDisplay != nil && !self.heldPanel {
+                if self.standalone != self.lastStandalone || self.display.map({self.target($0) != self.panel.frame}) == true {self.layout(false)}
+            }
             self.tick();self.refresh()
         }
     }
     func target(_ s:NSScreen)->R{
         let size=expanded ? NSSize(width:404,height:contentHeight+(toast == nil ? 0:36)):compactSize
         let top=s.frame.maxY, gap=top-s.visibleFrame.maxY
-        let margin=standalone ? max(s.safeAreaInsets.top+5,5):max(30,gap)+5
+        let margin=heldPanel ? heldInset : standalone ? max(s.safeAreaInsets.top+5,5):max(30,gap)+5
         let rect=anchorRect
         let mid=rect.width>0 && rect.intersects(s.frame) && !standalone && !below ? rect.midX : s.frame.midX
         let x=min(max(mid-size.width/2,s.frame.minX+8),s.frame.maxX-size.width-8)
         return R(x:round(x),y:top-margin-size.height,width:size.width,height:size.height)
     }
     func frame(_ r:R){
-        if panel.frame != r {panel.setFrame(r,display:false)}
+        if panel.frame != r {
+            if panel.isVisible {panel.disableScreenUpdatesUntilFlush()}
+            panel.setFrame(r,display:false,animate:false)
+        }
 
         let radius=IslandGeometry.radius(r.size)
         glass.layer?.cornerRadius=radius
         view.frame=glass.bounds
         root.layoutSubtreeIfNeeded()
         view.needsDisplay=true
+    }
+    func separateCompact(_ b:R)->Bool {
+        !expanded && (standalone || below) && (!testing || desktopTest) && b.height<74
+    }
+    // Both windows stay centered. The outgoing one retains its old dimensions
+    // even after it is hidden. Only the incoming window receives the new frame.
+    func present(_ next:IslandSurface,at b:R){
+        let outgoing=panel
+        surface=next
+        frame(b)
+        panel.displayIfNeeded()
+        if !panel.isVisible {panel.orderFrontRegardless()}
+        if outgoing !== panel {outgoing.orderOut(nil)}
     }
     func layout(_ animate:Bool=true){
         anchor.needsDisplay=true
@@ -163,24 +211,39 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
         if !hidden,animation != nil,motionGoal==b {return}
         CATransaction.begin();CATransaction.setDisableActions(true)
         defer {CATransaction.commit()}
-        let liveSize=root.layer?.mask?.presentation()?.bounds.size
-        if animation != nil {animation=nil;finishMorph()}
-        if hidden || (!standalone && !full && s.frame.maxY-s.visibleFrame.maxY<1 && !expanded) {panel.orderOut(nil);frame(target(s));return}
+        let visible=root.layer?.mask?.presentation()?.bounds.size
+        let prior=travel
+        let liveSize=visible ?? motionStart ?? prior?.a
+        let interrupted=animation != nil
+        if interrupted {animation=nil}
+        defer {if animation==nil && !expanded {releasePlacement()}}
         let dismiss = !standalone && !expanded && !below && toast == nil
-        if dismiss && (!animate || !panel.isVisible) {panel.orderOut(nil);frame(b);return}
-        if !panel.isVisible && animate && expanded {
-            frame(R(x:b.midX-33,y:b.maxY-22,width:66,height:22))
-            panel.orderFrontRegardless()
+        if hidden || (!standalone && !full && s.frame.maxY-s.visibleFrame.maxY<1 && !expanded) || (dismiss && (!animate || !panel.isVisible)) {
+            finishMorph();panel.orderOut(nil);surface=expandedSurface;frame(b);return
         }
-        var a=panel.frame
+        let old=panel
+        var a=old.frame
+        if !old.isVisible && animate && expanded {
+            a=R(x:b.midX-33,y:b.maxY-22,width:66,height:22)
+        }
         if let liveSize,liveSize.width>1 {
             a=R(x:b.midX-liveSize.width/2,y:b.maxY-liveSize.height,width:liveSize.width,height:liveSize.height)
         }
-        if testing || !panel.isVisible || !animate || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || a==b {
-            if !expanded && panel.isKeyWindow {panel.resignKey()}
-            frame(b);if dismiss {panel.orderOut(nil)}else if !panel.isVisible {panel.orderFrontRegardless()};return
+        if (testing && !desktopTest) || (!old.isVisible && !expanded) || !animate || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || a==b {
+            if interrupted {finishMorph()}
+            if !expanded && old.isKeyWindow {old.resignKey()}
+            if dismiss {old.orderOut(nil);surface=expandedSurface;frame(b)}
+            else {present(separateCompact(b) ? compactSurface:expandedSurface,at:b)}
+            return
         }
-        morph(a,b,dismiss)
+        if surface === compactSurface {
+            view.down=nil;view.hover=nil
+            expandedSurface.view.dragOver=view.dragOver;view.dragOver=false
+            surface=expandedSurface
+        }
+        morph(a,b,dismiss,prior:prior)
+        if !panel.isVisible {panel.displayIfNeeded();panel.orderFrontRegardless()}
+        if old !== panel {old.orderOut(nil)}
     }
     func enter(){
         closeWork?.cancel()
@@ -201,6 +264,7 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func open(){
         closeWork?.cancel();openWork?.cancel();hidden=false
         if expanded {return}
+        holdPlacement()
         if busy {data.page = .files}
         else if data.clock.active {data.page = .focus}
         else if data.playing {data.page = .audio}
@@ -219,10 +283,12 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func close(){
         if let outside {NSEvent.removeMonitor(outside);self.outside=nil}
-        if !expanded {layout(false);return}
+        if !expanded {if hidden || animation==nil {layout(false)};return}
         toastWork?.cancel();toast=nil
         openWork?.cancel();closeWork?.cancel();pinned=false;expanded=false;quick.reset()
         view.down=nil;view.hover=nil;view.toolTip=nil
+        // Return focus before the animation, never during the window resize.
+        if panel.isKeyWindow {panel.resignKey()}
         layout();refresh()
     }
     func pin(){pinned.toggle();view.needsDisplay=true;if !pinned {leave()}}
@@ -391,6 +457,7 @@ final class Controller:NSObject,NSApplicationDelegate,NSMenuDelegate {
         case "hide":hidden.toggle();close()
         case "quit":if busy {show("转换结束后再退出")}else{NSApp.terminate(nil)}
         default:
+            releasePlacement()
             if k.hasPrefix("screen"),let i=Int(k.dropFirst(6)),NSScreen.screens.indices.contains(i){screen=NSScreen.screens[i]}
             else {prefs.set(!prefs.bool(forKey:k),forKey:k)}
             layout(false)
