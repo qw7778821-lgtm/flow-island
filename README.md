@@ -1,17 +1,12 @@
-<p align="center"><img src="./cover.svg" width="100%" alt="Flow Island · 灵境岛"></p>
+# Flow Island · 灵境岛
 
-<p align="center">
-  <a href="https://github.com/qw7778821-lgtm/flow-island/releases/latest"><b>下载最新版 · Download</b></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#第一次使用">第一次使用</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#privacy">Privacy</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="./LICENSE">MIT</a>
-</p>
+刚截的图，点一下屏幕顶部就能找回。也能暂存文件、打开常用应用和开始专注计时。
 
-# 灵境岛
+A click-to-open desktop shelf for screenshots, files and focus sessions. No notch required. [English →](README.en.md)
 
-刚截的图、准备拖走的文件、还剩几分钟的专注计时，收在屏幕顶部。点一下展开，移开鼠标也能继续操作。点外面或按 Esc 收起。
+**[点开灵境岛](https://qw7778821-lgtm.github.io/#flow-island)**　·　[Mac · Apple Silicon](https://github.com/qw7778821-lgtm/flow-island/releases/latest/download/Flow-Island-Mac-arm64.zip)　·　[Windows x64](https://github.com/qw7778821-lgtm/flow-island/releases/latest/download/FlowIsland.exe)
 
-**Flow Island** is a small native desktop shelf for macOS and Windows. Click the pill to open your screenshots, files, apps, focus timer, music controls and power status. No sign-in or cloud service.
+[![刚截的图，点一下屏幕顶部就能找回。也能暂存文件、打开常用应用和开始专注计时。](demo.gif)](https://qw7778821-lgtm.github.io/#flow-island)
 
 ## 第一次使用
 
@@ -49,3 +44,9 @@ Mac 版提供本机菜单栏集成、输入法切换、音量和省电控制，�
 欢迎通过 [Issues](https://github.com/qw7778821-lgtm/flow-island/issues) 附上系统版本、缩放比例和复现步骤。请先遮挡截图中的私人内容。
 
 [MIT](LICENSE) © 2026 QW. Independent project, unaffiliated with Apple or Microsoft.
+
+如果你也把岛留在了桌面，欢迎点 Star。遇到显示问题，请附上系统版本和屏幕缩放比例。
+
+---
+
+[Veil · 隐墨](https://github.com/qw7778821-lgtm/veil-desktop)　·　[格式急救室 · Format First Aid](https://github.com/qw7778821-lgtm/format-firstaid)　·　[QW Studio](https://qw7778821-lgtm.github.io/)　·　[MIT](LICENSE)
