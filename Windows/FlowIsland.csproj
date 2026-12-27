@@ -11,7 +11,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <Nullable>enable</Nullable>
-    <Version>0.7.1</Version>
+    <Version>0.7.4</Version>
     <Product>Flow Island</Product>
     <Company>QW</Company>
     <AssemblyName>FlowIsland</AssemblyName>
