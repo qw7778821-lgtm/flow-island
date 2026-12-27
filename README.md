@@ -31,6 +31,15 @@ A click-to-open desktop shelf for screenshots, files and focus sessions. No notc
 
 Mac 版提供本机菜单栏集成、输入法切换、音量和省电控制，完整版还可调用 [格式急救室](https://github.com/qw7778821-lgtm/format-firstaid) 的本地转换组件。更改当前供电模式时，macOS 会要求管理员授权。Windows 版通过系统设置管理网络和节电模式，支持媒体键、常用程序、文件拖放和截图历史，不含 Mac 专用的菜单栏整合与转换组件。
 
+<details>
+<summary>实际界面 · macOS</summary>
+
+文件暂存和专注计时。截图来自使用虚构文件的 macOS 验证版本。
+
+<img src="shelf.png" width="46%" alt="File shelf"> <img src="focus.png" width="46%" alt="Focus timer">
+
+</details>
+
 ## Privacy
 
 - 截图仅在本机内存暂存，最多 12 张、合计 80 MiB，单张上限 32 MiB。只接收运行期间新保存到系统截图目录的图片。Mac 可按系统提示允许访问该目录，Windows 使用系统 Screenshots 目录。仅复制到系统剪贴板、未保存为文件的截图不会自动导入。更换保存目录后请重启应用。

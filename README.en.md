@@ -14,6 +14,15 @@ A click-to-open desktop shelf for screenshots, files and focus sessions. No notc
 
 Clipboard-only captures are skipped. The in-memory shelf holds up to 12 images, 80 MiB total, 32 MiB each. Pause or clear it from the clipboard tab. Quitting clears history. Windows uses the system Screenshots folder and opens system settings for network and power controls. The Mac menu bar integration is Mac-only.
 
+<details>
+<summary>Mac screenshots</summary>
+
+File shelf and focus timer from a macOS test build with sample data.
+
+<img src="shelf.png" width="46%" alt="File shelf"> <img src="focus.png" width="46%" alt="Focus timer">
+
+</details>
+
 [Mac build](macOS/) · [Windows build](Windows/) · [Checks](https://github.com/qw7778821-lgtm/flow-island/actions)
 
 The Mac build is not notarized and the Windows build is unsigned. Verify the source before opening.
